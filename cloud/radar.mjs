@@ -30,15 +30,16 @@ export function batch(s,now){
  return [...urgent,...next];
 }
 export function update(s,batch,raw,now){
+ let count=0;
  for(const p of batch){
   const t=raw?.[p.key]||raw?.[p.pair];if(!t)continue;
   const bid=+t.b?.[0],ask=+t.a?.[0],last=+t.c?.[0],open=+t.o,vol=+t.v?.[1],vwap=+t.p?.[1];
   if(![bid,ask,last,open,vol,vwap].every(Number.isFinite)||bid<=0||ask<bid||last<=0||open<=0||vol<0||vwap<=0)continue;
   const old=s.quotes[p.key],age=old?now-old.at:Infinity,move=old&&age>=240000&&age<=1800000?last/old.last-1:null;
   const spread=(ask-bid)/ask,volume=vol*vwap,day=last/open-1;
-  s.quotes[p.key]={at:now,last,spread,volume,day,move,minutes:move===null?null:Math.round(age/60000)};
+  count++;s.quotes[p.key]={at:now,last,spread,volume,day,move,minutes:move===null?null:Math.round(age/60000)};
  }
- s.lastScan=now;s.tickerError=null;
+ if(!count)throw Error("Aucun ticker valide");s.lastScan=now;s.tickerError=null;
 }
 const clamp=(x)=>Math.max(0,Math.min(1,x));
 export function summary(s,now){
