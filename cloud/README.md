@@ -1,24 +1,24 @@
-# Trading Room AI Cloud V3
+# Trading Room AI Cloud V4.2
 
-Simulation uniquement, BTC/EUR, ETH/EUR, SOL/EUR. Portefeuille initial historique : 1 000 EUR. Le même Worker et la même base D1 sont conservés. Migration additive des données V2, pas de réinitialisation. Les anciennes positions et transactions sans actif sont BTC. Le graphique commence lors de la V3 ; aucun historique artificiel.
+Simulation exclusivement. Même Worker et même base D1, migration additive de V2/V3/V4 : aucune remise à zéro du portefeuille principal ni des débats. BTC/EUR, ETH/EUR, SOL/EUR. Cron chaque minute, maximum 24 tentatives de débat par jour UTC, six appels Llama par débat. 1 000 EUR historiques, une position spot à la fois, sans levier. Frais hypothétiques 0,4 % et glissement 0,03 % par côté. Seuils expérimentaux, pas de garantie.
 
-## Moteur
-- Cron chaque minute : un appel ticker groupé Kraken pour les 3 actifs, vérification des positions, et un enregistrement de graphique toutes les cinq minutes (144 échantillons, environ 12 h).
-- Une seule position spot à la fois, sans levier. Frais hypothétiques 0,4 % par côté, glissement 0,03 % par côté pour les nouvelles positions. Le glissement réel et les frais réels ne sont pas connus.
-- 6 appels Llama distincts par débat ; modèle partagé, instructions et rôles distincts. Trois avis indépendants, contradicteur, risques avec veto, directeur. Comparaison des actifs et des 3 dernières transactions clôturées. Aucun flux d'actualités ni de sentiment social.
-- 24 tentatives de débat par jour UTC maximum, intervalle minimum 15 minutes, débat horaire ou mouvement significatif. Bougies de l'actif sélectionné uniquement. Rotation des actifs si pas de signal.
-- Après accord, nouvelle cotation, contrôle du spread, de la fraîcheur, de l'écart de prix et des limites de risque. Pas de nouvelle entrée si erreur ou réponse non conforme.
-- Historique : 30 débats et 100 transactions conservés. Statistiques des votes et résultats associés, non preuve de compétence individuelle.
-- Graphiques et interface iPhone, export CSV, alertes de données anciennes.
+## Nouveautés V4
+- ATLAS, NOVA, PULSE, SHADOW, TITAN et OMEGA : mêmes six agents et modèle, rôles distincts et historique des résultats.
+- Cinq portefeuilles fantômes indépendants : momentum, cassure, retour à la moyenne, tendance et référence simple sans IA. Chacun commence à 1 000 EUR à la V4, avec les mêmes paramètres de risque et les mêmes cotations groupées Kraken. Ils n'affectent pas le portefeuille principal. Collecte minute, minimum 16 observations contiguës, pas de sélection automatique du meilleur.
+- Evaluation à 10–12 min des avis sur rendements aller-retour théoriques après frais. Les approbations du risque ne sont pas des prédictions de prix ; la concordance est descriptive. Observations manquantes exclues. Mémoire des résultats incluse dans les prompts, sans réentraînement du modèle.
+- Compteurs de cycles et d'erreurs observées, pas de garantie de détection des interruptions du runtime.
 
-## Déploiement
-Le dépôt est relié à Cloudflare Workers. Les nouveaux commits sur main déclenchent un déploiement si l'intégration reste active. Ne pas supprimer ni recréer la base D1 trading-room-ai-state. Le fichier wrangler.jsonc garde la configuration existante. Vérifier la même base et le cron après déploiement.
-URL : https://trading-room-ai.senhajiyoussef1990.workers.dev
+## V4.1
+- Indice quotidien Bitcoin Fear & Greed d'Alternative.me (attribution dans l'interface), tentative de récupération toutes les six heures lors des débats, valeur ancienne rejetée après 48 h. Ce n'est pas un signal temps réel.
+- Carnet Kraken, jusqu'à 10 niveaux de chaque côté, au moment du débat. Déséquilibre notionnel indicatif. Sources facultatives, aucune donnée inventée en cas d'erreur.
+- Comparaison des mêmes occasions : rendement théorique à 10 minutes de toutes les occasions vs celles ayant conduit à un achat virtuel, attente = zéro. Ce n'est pas la performance effective du portefeuille.
 
-## Contrôle distant
-Le tableau de bord est public en lecture seule par défaut. Pour activer les commandes, dans Cloudflare : Workers & Pages > trading-room-ai > Settings > Variables and Secrets > Add > type Secret, nom BOT_CONTROL_TOKEN, valeur aléatoire privée (24 caractères minimum, 32+ recommandé). Déployer. Ne jamais coller le secret dans GitHub ou dans une conversation.
-Dans l'onglet Contrôles de l'application, saisir ce secret pour Arrêt des entrées ou Reprendre. L'arrêt est persistant en D1 et bloque atomiquement la validation de nouvelles positions ; une position existante est fermée virtuellement au prochain relevé valide. Ce n'est pas un arrêt instantané et le cron continue à surveiller. Une variable BOT_PAUSED=1 permet aussi de forcer la pause côté Cloudflare ; la supprimer pour autoriser la reprise.
-Pour arrêter toutes les invocations, désactiver le cron (attention aux futurs déploiements). Cloudflare Access peut restreindre le tableau de bord ; ne pas exposer de secrets ni utiliser de vrais fonds.
+## V4.2
+- Backtest exploratoire calculé dans le navigateur iPhone, jusqu'à 360 bougies clôturées par actif collectées une fois par jour lorsque l'actif est débattu. Deux tranches 60/40, capital réinitialisé à 1000 EUR, aucun ajustement automatique des paramètres. Les signaux utilisent uniquement les clôtures précédentes ; exécution aux ouvertures des minutes, spread fixe 0,10 %, frais et glissement hypothétiques, sorties observées à la minute, clôture en fin de fenêtre. La deuxième période peut utiliser les bougies précédentes uniquement comme historique des indicateurs. Fenêtre trop courte pour valider la rentabilité. Pas de replay de LLM.
+- Mémoire et graphiques réels seulement ; historique de marché borné, 100 trades principaux, 30 débats et 10 transactions récentes par stratégie, compteurs cumulés du laboratoire.
 
-## Tests et limites
-12 assertions unitaires (cotations, migration, veto, format, entrée ETH, mauvais actif, pause, données anciennes, spread, historique et bougies), puis 3 scénarios de cycle complet avec Kraken, IA et D1 simulés. Syntaxe JS client et serveur vérifiée sur le code V3 ; dernière correction serveur parsée lors des tests. Aucune vérification live de la V3 ni de la consommation CPU réelle. Le plan gratuit comporte des quotas, dont 10 ms CPU par cron, et les services peuvent échouer. Ne pas passer à Workers Paid sans décision explicite. Aucun rendement attendu ni garanti. Le suivi à la minute n'est pas du scalping haute fréquence ; stops évalués aux relevés et non en continu. Aucun ordre réel, aucun accès à un compte d'exchange.
+## Déploiement et contrôle
+GitHub main → Cloudflare Workers, même URL : https://trading-room-ai.senhajiyoussef1990.workers.dev. Ne pas supprimer la base trading-room-ai-state. Vérifier le cron et le binding AI. Le tableau de bord est public en lecture seule. Pour commandes authentifiées : Cloudflare > Workers & Pages > trading-room-ai > Settings > Variables and Secrets > Add Secret BOT_CONTROL_TOKEN (valeur privée aléatoire 32+ caractères). Ne jamais mettre cette valeur dans GitHub ou le chat. Le bouton d'arrêt empêche les nouvelles entrées du portefeuille principal et les portefeuilles du labo s'arrêtent au prochain cycle observant la pause. La fermeture est virtuelle au prochain relevé valide, pas immédiate. BOT_PAUSED=1 permet la pause forcée. Cloudflare Access peut restreindre le tableau de bord. Aucun accès à un compte d'exchange.
+
+## Validation et limites
+Tests isolés V4/V4.1/V4.2 sur migration, signaux, stop, frais, sources, données périmées, benchmark, backtest sur tendance/marché plat/trous, syntaxe client/serveur. Trois scénarios complets V4.2 avec Kraken, D1 et IA simulés : six appels et sauvegarde ; pause concurrente ; erreur IA. Pas de test en production V4.2 confirmé. Workers Free impose notamment une limite CPU de 10 ms pour les crons ; rester sur Free, surveiller Observability. Le surcoût CPU de la V4.2 n'a pas été mesuré. Aucun abonnement activé. Pas d'actualités macro, de sentiment social direct, de données haute fréquence ou de trading réel. Aucun rendement garanti.
