@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import {init,shortlist,inspect,cycle,parseQuote} from "../cloud/dynamic.mjs";
 const now=Date.UTC(2026,11,8,21,2),h=3600000;
 const p={pair:"LINKEUR",asset:"LINK",key:"LINKEUR",firstSeen:now-8*86400000,at:now,volume:1e6,spread:.001,score:85,day:.02,move:.01};
-const w={catalogAt:now,lastScan:now,top:[p]};
+const w={regionalVerified:true,catalogAt:now,lastScan:now,top:[p]};
 const bars=Array.from({length:169},(_,i)=>{const v=100+i*.2;return [Math.floor(now/h)*3600-(168-i)*3600,v,v,v,v,v,i===167?200:100,1]});
 const quote={LINKEUR:{a:["133.4"],b:["133.35"],c:["133.4"],v:["0","10000"],p:["0","133.4"]}};
 test("V9 excludes new, core, stale, illiquid, wide-spread and suspicious pairs",()=>{
  const top=[p,{...p,pair:"NEWEUR",asset:"NEW",firstSeen:now-86400000},{...p,pair:"BADEUR",asset:"BAD",volume:1000},{...p,pair:"STALEEUR",asset:"STALE",at:now-h},{...p,pair:"WIDEEUR",asset:"WIDE",spread:.01},{...p,pair:"PUMPEUR",asset:"PUMP",day:.3},{...p,pair:"ETHEUR",asset:"ETH"}];
  assert.deepEqual(shortlist({...w,top},now).map(x=>x.pair),["LINKEUR"]);
  assert.equal(shortlist({...w,error:"outage"},now).length,0);
+ assert.equal(shortlist({...w,regionalVerified:false},now).length,0);
 });
 test("V9 requires seven days of consecutive closed hourly candles and actual volume expansion",()=>{
  const x=inspect({LINKEUR:bars},p,now);

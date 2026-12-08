@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {fresh,catalog,batch,update,summary} from "../cloud/radar.mjs";
+import {fresh,catalog,batch,update,summary,collect} from "../cloud/radar.mjs";
 const t=Date.UTC(2026,11,8),p=(a)=>({wsname:a+"/EUR",altname:a+"EUR",aclass_base:"currency",status:"online"});
 const quote=(v)=>({a:[String(v*1.001)],b:[String(v)],c:[String(v)],o:"99",v:["0","10000"],p:["0","100"]});
 test("Initial catalog is baseline, new pairs are detected and fiat excluded",()=>{
@@ -19,4 +19,23 @@ test("Scores exclude stale, illiquid and wide-spread markets; watch only",()=>{
  update(s,b,{BTC:quote(101),A:{...quote(101),v:["0","1"]},B:{...quote(101),a:["110"]}},t+300000);
  const r=summary(s,t+300000);assert.equal(r.top.length,1);assert.equal(r.top[0].asset,"BTC");assert.equal(r.top[0].watchOnly,true);
  assert.equal(summary(s,t+2400000).top.length,0);
+});
+
+test("526 on original catalog recovers using simpler regional query",async()=>{
+ const s=fresh(),calls=[];
+ await collect(s,t,async path=>{calls.push(path);if(path==="AssetPairs?aclass_base=currency&country_code=BE")throw Error("Kraken HTTP 526");if(path==="AssetPairs?country_code=BE")return {BTC:p("XBT")};return {BTC:quote(100)}},()=>t);
+ assert.equal(s.regionalVerified,true);assert.equal(s.error,null);assert.equal(summary(s,t).covered,1);assert.equal(calls.length,3);
+});
+test("Unfiltered fallback is observation only, no false listing alert on recovery",async()=>{
+ const s=fresh();
+ await collect(s,t,async path=>{if(path.includes("country_code"))throw Error("Kraken HTTP 526");if(path==="AssetPairs")return {BTC:p("XBT")};return {BTC:quote(100)}},()=>t);
+ assert.equal(summary(s,t).regionalVerified,false);assert.equal(summary(s,t).covered,1);assert.match(s.catalogError,/526/);
+ await collect(s,t+300000,async path=>path.startsWith("AssetPairs")?{BTC:p("XBT"),A:p("A")}:{BTC:quote(100),A:quote(100)},()=>t+300000);
+ assert.equal(s.regionalVerified,true);assert.equal(s.error,null);assert.equal(s.alerts.length,0);
+});
+test("Total outage preserves last successful data and attempt time; stale quote not refreshed",async()=>{
+ const s=fresh();catalog(s,{BTC:p("XBT")},t);update(s,batch(s,t),{BTC:quote(100)},t);
+ await collect(s,t+900000,async()=>{throw Error("Kraken HTTP 526")},()=>t+900000);
+ assert.equal(s.lastScan,t);assert.equal(s.catalogAt,t);assert.equal(s.lastAttempt,t+900000);assert.equal(s.regionalVerified,true);assert.match(s.tickerError,/526/);
+ assert.throws(()=>update(s,batch(s,t+900000),{},t+900000),/Aucun ticker valide/);assert.equal(s.lastScan,t);
 });

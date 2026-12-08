@@ -6,7 +6,7 @@ const CORE=new Set(["BTC","ETH","SOL"]);
 export function init(now){return {...swing.book(now),byPair:{},scanResults:[],lastOpportunity:0,quoteMissing:false};}
 export function validPair(pair){return typeof pair==="string"&&/^[A-Za-z0-9._-]{3,30}$/.test(pair)&&pair.endsWith("EUR");}
 export function shortlist(watch,now){
-  if(!watch||watch.error||!watch.catalogAt||now-watch.catalogAt>1800000||!watch.lastScan||now-watch.lastScan>MAX_RADAR_AGE)return [];
+  if(!watch||watch.regionalVerified!==true||watch.error||!watch.catalogAt||now-watch.catalogAt>1800000||!watch.lastScan||now-watch.lastScan>MAX_RADAR_AGE)return [];
   const seen=new Set(),out=[];
   for(const p of watch.top||[]){
     if(out.length>=MAX_CANDIDATES)break;
