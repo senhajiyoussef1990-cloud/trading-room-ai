@@ -1,6 +1,32 @@
+# V7 FREE — Conseil IA et recherche de rentabilité
+
+Le scalping historique à 10 minutes est maintenu uniquement pour son historique et la clôture des éventuelles positions existantes. Aucune nouvelle entrée de ce portefeuille, y compris si MAIN_SCALP est défini. Les cinq anciens portefeuilles de laboratoire restent expérimentaux.
+
+Deux portefeuilles horaires indépendants : standard (capital historique V6, stop 1,2 %, objectif 3 %, 24 h) et large (nouveau capital virtuel 1 000 EUR, stop 1,5 %, objectif 4,5 %, 48 h). Même signal mathématique, trois actifs analysés en parallèle après la clôture horaire, cotation rafraîchie avant entrée. Les positions et sorties sont simulées, avec les frais et le glissement existants ; les stops sont évalués chaque minute, sans garantie de prix. Aucun résultat n'est garanti.
+
+Le conseil de six agents reprend les débats automatiques toutes les quatre heures, ou après un signal / une clôture horaire éligible. Limite six débats par jour UTC, une heure minimum entre débats. Les agents répondent successivement et voient les avis précédents ; trois familles de modèles avec repli Llama si nécessaire. Avis consultatifs sur 24h, jamais d'ordre. Réserve interne de 1800 unités/jour, estimation non mesurée, suspension en cas d'erreur de quota. L'IA reçoit les données horaires, les coûts, les positions et dernières transactions, et les résultats de ses avis déjà évalués. Aucun accès à un compte d'exchange.
+
+L'évaluation du conseil compare sur les mêmes occasions le rendement théorique à 24h après frais, pour toutes les occasions vs celles approuvées par consensus, abstention = zéro. La cotation de référence est obtenue après le débat. Observations manquées comptées, statistiques séparées de l'ancien horizon 10 min. Ce n'est pas un portefeuille réel ni une preuve de performance, notamment en dessous de 100 observations. Les avis du gestionnaire des risques ne sont pas assimilés à des prévisions directionnelles. Les nouveaux avis ne modifient pas les paramètres de risque. 
+
+Contrôle de pause vérifié avant entrée et au moment de la sauvegarde atomique D1, sur les deux portefeuilles horaires et les nouvelles entrées du labo historique. Le checkpoint de réservation IA n'enregistre pas les entrées encore non validées. La pause ferme les positions au prochain cours valide. Si une panne intervient pendant le débat, l'entrée mathématique non sauvegardée peut être abandonnée. 
+
+Le moteur de backtest navigateur est généré depuis swing.mjs au lieu d'utiliser la représentation runtime des fonctions, susceptible d'être modifiée par le bundler. Le test de parité V6.1 est conservé. Tests de cycle V7 enregistrés et testés avec services simulés. L'offre gratuite et ses limites restent inchangées ; consommation et déploiement réels à vérifier. Les historiques existants restent conservés dans D1 selon leurs limites précédentes. Aucun transfert vers un compte réel, aucun achat, aucun abonnement. 
+
+---
+
+# V6.1 FREE — corrections
+
+- **Frais pris en compte honnêtement.** Avec 0,4 % de frais et 0,03 % de glissement par côté, le réglage standard (stop 1,2 %, objectif 3 %) gagne environ +2,1 % net et perd environ −2,0 % net : il faut plus de 49 % de transactions gagnantes pour couvrir les frais. Le backtest affiche maintenant ce seuil.
+- **Backtest plus réaliste.** Il utilise le plus haut et le plus bas de chaque bougie. Si le stop et l'objectif sont touchés dans la même bougie, le stop est compté en premier (hypothèse prudente). Les écarts d'ouverture au-delà du stop sont exécutés au prix d'ouverture.
+- **Deux réglages comparés côte à côte** dans Labo > Tester V6 : standard (celui du moteur réel) et large (stop 1,5 %, objectif 4,5 %, 48 h, seuil d'environ 39 %). Ne retenir un réglage que s'il reste positif sur la période 2 (hors échantillon) et avec assez de transactions.
+- **Moteur réel aligné sur le backtest.** Les trois actifs sont examinés une fois par heure, entre 1 et 15 minutes après la clôture de la bougie, et le signal le plus fort est retenu. Avant, un seul actif était examiné toutes les 20 minutes, parfois près d'une heure après la clôture.
+- **Une seule copie du moteur.** Le tableau de bord reçoit le code de `cloud/swing.mjs` au lieu d'une copie collée ; un test vérifie que les deux donnent les mêmes résultats.
+- **Portefeuille IA 10 minutes : nouvelles entrées désactivées par défaut.** Ses frais dépassent le mouvement moyen attendu en 10 minutes. Les sorties des positions existantes restent surveillées. Pour le réactiver : variable Cloudflare `MAIN_SCALP=1`. Cela économise aussi le quota Workers AI.
+- 13 tests reproductibles. Toujours simulation uniquement, aucun résultat garanti.
+
 # V6 FREE — audit et corrections
 
-La V6 conserve le portefeuille principal scalping IA et les cinq portefeuilles du labo, et ajoute un **sixième portefeuille expérimental indépendant** de 1000 EUR, déterministe, sans IA. Il utilise des clôtures horaires, une moyenne 20 bougies et des conditions de momentum. Stop 1,2 %, objectif 3 %, durée maximale 24h, exposition 25 %, budget de risque théorique 0,35 %, maximum 3 entrées par jour. Ces paramètres sont des hypothèses à tester, pas une stratégie validée. Un actif est examiné toutes les 20 minutes en rotation si le portefeuille est à plat ; les sorties sont surveillées au cron minute. La pause protège les nouvelles entrées du portefeuille horaire et du principal lors de la validation D1.
+La V6 conserve le portefeuille principal scalping IA et les cinq portefeuilles du labo, et ajoute un **sixième portefeuille expérimental indépendant** de 1000 EUR, déterministe, sans IA. Il utilise des clôtures horaires, une moyenne 20 bougies et des conditions de momentum. Stop 1,2 %, objectif 3 %, durée maximale 24h, exposition 25 %, budget de risque théorique 0,35 %, maximum 3 entrées par jour. Ces paramètres sont des hypothèses à tester, pas une stratégie validée. (V6 ; voir V6.1 : examen horaire des trois actifs après clôture) ; les sorties sont surveillées au cron minute. La pause protège les nouvelles entrées du portefeuille horaire et du principal lors de la validation D1.
 
 Le principal conserve ses règles historiques (10 min, stop 0,6 %, objectif 1,4 %) afin de comparer les approches sans modifier rétroactivement les résultats. Les débats multi-modèles sont limités à 6/jour (contre 24), minimum une heure entre débats, réserve interne de 1800 unités/jour ; les six agents restent disponibles mais le portefeuille horaire n'en dépend pas.
 
