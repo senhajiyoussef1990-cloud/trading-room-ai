@@ -1,19 +1,24 @@
-# Trading Room AI Cloud V2
+# Trading Room AI Cloud V3
 
-Simulation uniquement, BTC/EUR, capital virtuel 1000 EUR. Aucun secret d’exchange ni ordre réel. Le Worker surveille Kraken à chaque cron (une minute, sans garantie de ponctualité). Débats sur signal ou toutes les heures, 24 tentatives au maximum par jour UTC, 6 appels Llama distincts par débat. Agents 1–3 indépendants, puis contradiction, risques, directeur. Modèle partagé, instructions distinctes. Les agents économie et sentiment ne disposent que des données Kraken : pas d’actualités ni de réseaux sociaux. En cas d’erreur IA, aucune nouvelle position. Positions et historique récents persistants dans D1. Les frais simulés sont 0,4 % par côté, non vérifiés pour un compte particulier. Pas d’effet de levier. Stops vérifiés seulement lors des relevés.
+Simulation uniquement, BTC/EUR, ETH/EUR, SOL/EUR. Portefeuille initial historique : 1 000 EUR. Le même Worker et la même base D1 sont conservés. Migration additive des données V2, pas de réinitialisation. Les anciennes positions et transactions sans actif sont BTC. Le graphique commence lors de la V3 ; aucun historique artificiel.
 
-## Déploiement depuis iPhone
+## Moteur
+- Cron chaque minute : un appel ticker groupé Kraken pour les 3 actifs, vérification des positions, et un enregistrement de graphique toutes les cinq minutes (144 échantillons, environ 12 h).
+- Une seule position spot à la fois, sans levier. Frais hypothétiques 0,4 % par côté, glissement 0,03 % par côté pour les nouvelles positions. Le glissement réel et les frais réels ne sont pas connus.
+- 6 appels Llama distincts par débat ; modèle partagé, instructions et rôles distincts. Trois avis indépendants, contradicteur, risques avec veto, directeur. Comparaison des actifs et des 3 dernières transactions clôturées. Aucun flux d'actualités ni de sentiment social.
+- 24 tentatives de débat par jour UTC maximum, intervalle minimum 15 minutes, débat horaire ou mouvement significatif. Bougies de l'actif sélectionné uniquement. Rotation des actifs si pas de signal.
+- Après accord, nouvelle cotation, contrôle du spread, de la fraîcheur, de l'écart de prix et des limites de risque. Pas de nouvelle entrée si erreur ou réponse non conforme.
+- Historique : 30 débats et 100 transactions conservés. Statistiques des votes et résultats associés, non preuve de compétence individuelle.
+- Graphiques et interface iPhone, export CSV, alertes de données anciennes.
 
-1. Ouvrir https://dash.cloudflare.com/ et créer un compte gratuit Workers Free.
-2. Workers & Pages → Create application → GitHub. Autoriser uniquement le dépôt `senhajiyoussef1990-cloud/trading-room-ai`.
-3. Choisir le dépôt et la branche `main`. Nom du Worker : `trading-room-ai`. Racine du projet : `/`. Build command vide, deploy command `npx -y wrangler deploy`.
-4. Save and Deploy. Le fichier wrangler.jsonc configure Workers AI, D1 et le cron. Vérifier les bindings AI/DB et la présence du cron. Si D1 n'est pas créé automatiquement, le créer dans le tableau de bord puis renseigner son database_id dans wrangler.jsonc avant de redéployer.
-5. Ouvrir l’URL workers.dev fournie, dans Safari → Partager → Sur l’écran d’accueil. Vérifier que la date du dernier relevé évolue et qu’un débat IA est enregistré.
+## Déploiement
+Le dépôt est relié à Cloudflare Workers. Les nouveaux commits sur main déclenchent un déploiement si l'intégration reste active. Ne pas supprimer ni recréer la base D1 trading-room-ai-state. Le fichier wrangler.jsonc garde la configuration existante. Vérifier la même base et le cron après déploiement.
+URL : https://trading-room-ai.senhajiyoussef1990.workers.dev
 
-## Arrêt et confidentialité
+## Contrôle distant
+Le tableau de bord est public en lecture seule par défaut. Pour activer les commandes, dans Cloudflare : Workers & Pages > trading-room-ai > Settings > Variables and Secrets > Add > type Secret, nom BOT_CONTROL_TOKEN, valeur aléatoire privée (24 caractères minimum, 32+ recommandé). Déployer. Ne jamais coller le secret dans GitHub ou dans une conversation.
+Dans l'onglet Contrôles de l'application, saisir ce secret pour Arrêt des entrées ou Reprendre. L'arrêt est persistant en D1 et bloque atomiquement la validation de nouvelles positions ; une position existante est fermée virtuellement au prochain relevé valide. Ce n'est pas un arrêt instantané et le cron continue à surveiller. Une variable BOT_PAUSED=1 permet aussi de forcer la pause côté Cloudflare ; la supprimer pour autoriser la reprise.
+Pour arrêter toutes les invocations, désactiver le cron (attention aux futurs déploiements). Cloudflare Access peut restreindre le tableau de bord ; ne pas exposer de secrets ni utiliser de vrais fonds.
 
-Pour suspendre le moteur, désactiver son cron dans Cloudflare (une modification de déploiement peut le réactiver). Le tableau de bord virtuel est public en lecture seule par défaut ; activer Cloudflare Access pour le restreindre à son compte. Aucun accès utilisateur permettant de modifier les positions via le navigateur. Les données de la V1 locale ne sont pas importées.
-
-## Limites
-
-Workers Free limite CPU, appels et IA ; rester sur Free, surveiller les quotas. Une minute n’est pas du scalping haute fréquence. Pas de garantie de disponibilité, de rentabilité ni d’exécution au prix affiché. Les fonctions de simulation ont passé 5 assertions isolées ; déploiement, Kraken et appels IA réels non testés. Aucun argent réel.
+## Tests et limites
+12 assertions unitaires (cotations, migration, veto, format, entrée ETH, mauvais actif, pause, données anciennes, spread, historique et bougies), puis 3 scénarios de cycle complet avec Kraken, IA et D1 simulés. Syntaxe JS client et serveur vérifiée sur le code V3 ; dernière correction serveur parsée lors des tests. Aucune vérification live de la V3 ni de la consommation CPU réelle. Le plan gratuit comporte des quotas, dont 10 ms CPU par cron, et les services peuvent échouer. Ne pas passer à Workers Paid sans décision explicite. Aucun rendement attendu ni garanti. Le suivi à la minute n'est pas du scalping haute fréquence ; stops évalués aux relevés et non en continu. Aucun ordre réel, aucun accès à un compte d'exchange.
