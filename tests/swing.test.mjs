@@ -60,3 +60,37 @@ test("uncertainty interval stays bounded and shrinks with sample size",()=>{
   const a=swing.wilson(5,10),b=swing.wilson(50,100);
   assert.ok(b[0]>=0&&b[1]<=1&&b[1]-b[0]<a[1]-a[0]);
 });
+
+test("V6.1: stop is assumed before target when one candle touches both",()=>{
+  const rows=Array.from({length:50},(_,i)=>{const p=i<=26?100+i*.2:105.2-(i-26)*.5;return [t+i*hour,p,p,p,p]});
+  rows[26]=[rows[26][0],rows[26][1],rows[26][1]*1.10,rows[26][1]*.90,rows[26][1]*.97];
+  const [first]=swing.backtest(rows,60);
+  assert.equal(first.closed,1);
+  assert.equal(first.wins,0);
+});
+test("V6.1: target is reached inside the candle when the stop is not",()=>{
+  const rows=Array.from({length:50},(_,i)=>{const p=i<=26?100+i*.2:105.2-(i-26)*.5;return [t+i*hour,p,p,p,p]});
+  rows[26]=[rows[26][0],rows[26][1],rows[26][1]*1.10,rows[26][1]*.999,rows[26][1]*.97];
+  const [first]=swing.backtest(rows,60);
+  assert.equal(first.closed,1);
+  assert.equal(first.wins,1);
+});
+test("V6.1: break-even win rate reflects costs",()=>{
+  const std=swing.breakEvenWinRate(swing.STOP,swing.TARGET),large=swing.breakEvenWinRate(.015,.045);
+  assert.ok(std>.48&&std<.5);
+  assert.ok(large<std);
+});
+test("V6.1: live scan only accepts a freshly closed candle",()=>{
+  assert.notEqual(swing.score(rising,60,t+25*hour+60000,swing.LIVE_MAX_AGE),null);
+  assert.equal(swing.score(rising,60,t+25*hour+20*60000,swing.LIVE_MAX_AGE),null);
+});
+test("V6.1: dashboard runs the same engine as the tested module",async()=>{
+  const worker=(await import("../cloud/worker.mjs")).default;
+  const env={DB:{prepare(){return {bind(){return this},first:async()=>null,run:async()=>({meta:{changes:0}})}}}};
+  const html=await (await worker.fetch(new Request("https://example.dev/"),env)).text();
+  assert.ok(!html.includes("__SWING_LIB__"));
+  const lib=html.match(/const swingLib=[\s\S]*?swingBacktest=swingLib\.backtest;/)[0];
+  const browser=new Function(lib+"return swingLib;")();
+  const rows=Array.from({length:300},(_,i)=>{const p=100*Math.exp(Math.sin(i/9)*.05+i*.0004);return [t+i*hour,p,p*1.006,p*.994,p*1.001]});
+  assert.deepEqual(browser.backtest(rows,60),swing.backtest(rows,60));
+});

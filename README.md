@@ -1,11 +1,12 @@
-# Trading Room AI — V6 Free
+# Trading Room AI — V6.1 Free
 
 Laboratoire de trading crypto virtuel, hébergé sur Cloudflare Workers Free. Aucun compte d'exchange, argent réel, effet de levier ou abonnement payant ajouté.
 
 - 6 agents multi-modèles, 3 marchés BTC/ETH/SOL en EUR.
 - Portefeuille principal historique et six portefeuilles expérimentaux indépendants.
-- Nouvelle stratégie horaire déterministe : comparaison après frais, durée jusqu'à 24h.
-- Backtest exploratoire 30/120 jours, calcul navigateur, deux fenêtres chronologiques.
+- Stratégie horaire déterministe : comparaison après frais, scan des 3 actifs après chaque clôture horaire.
+- Portefeuille IA 10 minutes en pause par défaut (frais trop élevés pour cet horizon), réactivable avec `MAIN_SCALP=1`.
+- Backtest 30/120 jours avec plus haut/plus bas des bougies, deux réglages comparés, seuil de réussite nécessaire après frais.
 - Contrôles de risque, historique et arrêt distant authentifié.
 - Tests reproductibles et GitHub Actions.
 

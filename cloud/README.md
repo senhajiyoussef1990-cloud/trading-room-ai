@@ -1,6 +1,16 @@
+# V6.1 FREE — corrections
+
+- **Frais pris en compte honnêtement.** Avec 0,4 % de frais et 0,03 % de glissement par côté, le réglage standard (stop 1,2 %, objectif 3 %) gagne environ +2,1 % net et perd environ −2,0 % net : il faut plus de 49 % de transactions gagnantes pour couvrir les frais. Le backtest affiche maintenant ce seuil.
+- **Backtest plus réaliste.** Il utilise le plus haut et le plus bas de chaque bougie. Si le stop et l'objectif sont touchés dans la même bougie, le stop est compté en premier (hypothèse prudente). Les écarts d'ouverture au-delà du stop sont exécutés au prix d'ouverture.
+- **Deux réglages comparés côte à côte** dans Labo > Tester V6 : standard (celui du moteur réel) et large (stop 1,5 %, objectif 4,5 %, 48 h, seuil d'environ 39 %). Ne retenir un réglage que s'il reste positif sur la période 2 (hors échantillon) et avec assez de transactions.
+- **Moteur réel aligné sur le backtest.** Les trois actifs sont examinés une fois par heure, entre 1 et 15 minutes après la clôture de la bougie, et le signal le plus fort est retenu. Avant, un seul actif était examiné toutes les 20 minutes, parfois près d'une heure après la clôture.
+- **Une seule copie du moteur.** Le tableau de bord reçoit le code de `cloud/swing.mjs` au lieu d'une copie collée ; un test vérifie que les deux donnent les mêmes résultats.
+- **Portefeuille IA 10 minutes : nouvelles entrées désactivées par défaut.** Ses frais dépassent le mouvement moyen attendu en 10 minutes. Les sorties des positions existantes restent surveillées. Pour le réactiver : variable Cloudflare `MAIN_SCALP=1`. Cela économise aussi le quota Workers AI.
+- 13 tests reproductibles. Toujours simulation uniquement, aucun résultat garanti.
+
 # V6 FREE — audit et corrections
 
-La V6 conserve le portefeuille principal scalping IA et les cinq portefeuilles du labo, et ajoute un **sixième portefeuille expérimental indépendant** de 1000 EUR, déterministe, sans IA. Il utilise des clôtures horaires, une moyenne 20 bougies et des conditions de momentum. Stop 1,2 %, objectif 3 %, durée maximale 24h, exposition 25 %, budget de risque théorique 0,35 %, maximum 3 entrées par jour. Ces paramètres sont des hypothèses à tester, pas une stratégie validée. Un actif est examiné toutes les 20 minutes en rotation si le portefeuille est à plat ; les sorties sont surveillées au cron minute. La pause protège les nouvelles entrées du portefeuille horaire et du principal lors de la validation D1.
+La V6 conserve le portefeuille principal scalping IA et les cinq portefeuilles du labo, et ajoute un **sixième portefeuille expérimental indépendant** de 1000 EUR, déterministe, sans IA. Il utilise des clôtures horaires, une moyenne 20 bougies et des conditions de momentum. Stop 1,2 %, objectif 3 %, durée maximale 24h, exposition 25 %, budget de risque théorique 0,35 %, maximum 3 entrées par jour. Ces paramètres sont des hypothèses à tester, pas une stratégie validée. (V6 ; voir V6.1 : examen horaire des trois actifs après clôture) ; les sorties sont surveillées au cron minute. La pause protège les nouvelles entrées du portefeuille horaire et du principal lors de la validation D1.
 
 Le principal conserve ses règles historiques (10 min, stop 0,6 %, objectif 1,4 %) afin de comparer les approches sans modifier rétroactivement les résultats. Les débats multi-modèles sont limités à 6/jour (contre 24), minimum une heure entre débats, réserve interne de 1800 unités/jour ; les six agents restent disponibles mais le portefeuille horaire n'en dépend pas.
 
