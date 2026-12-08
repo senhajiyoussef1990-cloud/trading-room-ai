@@ -1,3 +1,19 @@
+# V5 FREE — mise à jour
+
+Objectif strict : rester sur Cloudflare Workers Free, sans API externe payante, sans abonnement et sans argent réel. Ne pas activer Workers Paid ni AI Gateway credits.
+
+Les six agents utilisent trois familles : ATLAS/PULSE/TITAN Llama 3.1 8B FP8 fast, NOVA IBM Granite 4.0 H Micro, SHADOW/OMEGA Google Gemma 4 26B A4B. Le modèle réel utilisé est enregistré pour chaque réponse. En cas d'échec technique ou de format invalide d'un modèle alternatif, une seule tentative de secours Llama ; aucune tentative payante ni secours en cas d'erreur de quota reconnue. Une réponse non valide bloque le consensus. Les schémas de réponse natifs et Chat Completions sont pris en charge.
+
+Plafond de 24 débats par jour UTC, réserve interne de 300 unités par débat, soit 7 200 unités max par jour. Il s'agit d'une estimation de prudence, pas d'un relevé officiel des neurones. 100 tokens de sortie max par appel (max_completion_tokens pour Gemma), prompts condensés, jusqu'à six appels initiaux et trois secours maximum par débat. En cas d'erreur de quota reconnue, appels IA suspendus jusqu'au lendemain UTC ; cotations et simulation restent programmées. Le quota réel partagé du compte Cloudflare est de 10 000 neurones/jour ; les requêtes échouent lorsqu'il est épuisé sur Free. Vérifier la consommation dans Cloudflare Workers AI. Les limites CPU de Workers Free continuent à s'appliquer.
+
+Le moteur calcule désormais un régime de marché sur les clôtures disponibles (5, 15 et 60 minutes), un seuil de rentabilité indicatif net des frais et du glissement, et en transmet les valeurs aux agents. Les régimes sont descriptifs, ne déclenchent pas seuls un achat. Le portefeuille principal, les cinq stratégies, les anciens débats et les protections précédentes sont conservés.
+
+Tests simulés : budget et changement de jour, six appels sur trois modèles, secours, rejet quota, régime, formats de réponse différents, migration et syntaxe. Les appels réels Granite et Gemma, la consommation de quota/CPU et le déploiement V5 restent à confirmer. Les actualités économiques et le sentiment social direct ne sont pas connectés.
+
+Documentation officielle : https://developers.cloudflare.com/workers-ai/platform/pricing/ et https://developers.cloudflare.com/workers/platform/limits/.
+
+---
+
 # Trading Room AI Cloud V4.2
 
 Simulation exclusivement. Même Worker et même base D1, migration additive de V2/V3/V4 : aucune remise à zéro du portefeuille principal ni des débats. BTC/EUR, ETH/EUR, SOL/EUR. Cron chaque minute, maximum 24 tentatives de débat par jour UTC, six appels Llama par débat. 1 000 EUR historiques, une position spot à la fois, sans levier. Frais hypothétiques 0,4 % et glissement 0,03 % par côté. Seuils expérimentaux, pas de garantie.
