@@ -1,3 +1,8 @@
+# V8 FREE — radar d'observation
+
+Le radar utilise uniquement des données publiques Kraken : catalogue des paires spot EUR avec country_code=BE et aclass_base=currency toutes les 15 minutes, cotations par lots tournants de 60 toutes les cinq minutes (priorité aux nouvelles paires, 15 max par lot). La couverture dépend du nombre de paires, de la disponibilité des sources et des limites Cloudflare. Une nouvelle paire est une paire apparue après le premier catalogue de référence, non une nouvelle création de jeton. Liste fiat/stablecoins exclue à titre indicatif. Le classement mesure des signaux non calibrés, pas des probabilités. Seuils expérimentaux : volume 24h minimum 100 000 EUR, spread maximum 0,3 %, deux observations espacées, exclusion des relevés anciens. Les nouvelles paires restent en observation ; aucun ordre, aucun ajout aux portefeuilles existants. Les six agents reçoivent les cinq premiers signaux et nouvelles paires en contexte consultatif. Table D1 distincte radar et cron indépendant ; les quotas et le temps CPU réel restent à mesurer. Aucun service payant ni clé privée. Aucun changement de mode vers le réel.
+
+---
 # V7 FREE — Conseil IA et recherche de rentabilité
 
 Le scalping historique à 10 minutes est maintenu uniquement pour son historique et la clôture des éventuelles positions existantes. Aucune nouvelle entrée de ce portefeuille, y compris si MAIN_SCALP est défini. Les cinq anciens portefeuilles de laboratoire restent expérimentaux.
