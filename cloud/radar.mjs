@@ -24,7 +24,7 @@ export function catalog(s,raw,now){
 export function batch(s,now){
  const all=Object.values(s.registry).filter(p=>p.active).sort((a,b)=>a.key.localeCompare(b.key));
  if(!all.length)return [];
- const urgent=all.filter(p=>p.newListing&&now-p.firstSeen<86400000).sort((a,b)=>(s.quotes[a.key]?.at||0)-(s.quotes[b.key]?.at||0)).slice(0,15);
+ const urgent=all.filter(p=>p.newListing&&now-p.firstSeen<172800000).sort((a,b)=>(s.quotes[a.key]?.at||0)-(s.quotes[b.key]?.at||0)).slice(0,15);
  const regular=all.filter(p=>!urgent.some(x=>x.key===p.key));const count=Math.min(60-urgent.length,regular.length);
  const next=Array.from({length:count},(_,i)=>regular[(s.cursor+i)%regular.length]);s.cursor=regular.length?(s.cursor+count)%regular.length:0;
  return [...urgent,...next];
@@ -54,7 +54,7 @@ export function summary(s,now){
   const rate=q.move/Math.max(1,q.minutes)*15;
   const raw=40*clamp(rate/.012)+25*clamp(q.day/.06)+20*clamp(Math.log10(q.volume/MIN_VOLUME)/2)+15*clamp(1-q.spread/MAX_SPREAD);
   const penalty=30*clamp((q.day-.12)/.15)+30*clamp((rate-.02)/.04);
-  rows.push({asset:p.asset,pair:p.pair,at:q.at,score:Math.round(Math.max(0,raw-penalty)),...q,recent,watchOnly:true});
+  rows.push({key:p.key,asset:p.asset,pair:p.pair,firstSeen:p.firstSeen,at:q.at,score:Math.round(Math.max(0,raw-penalty)),...q,recent,watchOnly:true});
  }
  rows.sort((a,b)=>b.score-a.score||b.volume-a.volume);
  newPairs.sort((a,b)=>b.firstSeen-a.firstSeen);
