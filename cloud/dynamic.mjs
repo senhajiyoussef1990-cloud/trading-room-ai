@@ -35,7 +35,7 @@ export function inspect(raw,p,now){
   const vols=rows.slice(-21,-1).map(r=>r[2]).sort((a,b)=>a-b),median=(vols[9]+vols[10])/2;
   const volumeRatio=median>0?last[2]/median:null,move1h=last[1]/rows.at(-2)[1]-1;
   const eligible=strength!==null&&volumeRatio!==null&&volumeRatio>=1.5&&volumeRatio<=12&&move1h>0&&move1h<=.04;
-  return {pair:p.pair,asset:p.asset,key:p.key,at:now,strength,volumeRatio,move1h,eligible,rank:eligible?strength*Math.min(volumeRatio,3):0};
+  return {pair:p.pair,asset:p.asset,key:p.key,at:now,lastClose:last[1],strength,volumeRatio,move1h,eligible,rank:eligible?strength*Math.min(volumeRatio,3):0};
 }
 export function recordClose(b,previous,now){
   if(!previous||b.position||!b.recent[0]||b.recent[0].at!==now)return;
@@ -82,7 +82,7 @@ export async function cycle(b,now,stop,readRadar,checkPause,get=publicGet,clock=
     b.lastSignal={asset:best.asset,pair:best.pair,at:best.at,ok:true,score:best.strength,volumeRatio:best.volumeRatio};
     if(await checkPause())return;
     const q=parseQuote(await get("Ticker?pair="+encodeURIComponent(best.pair)),best,clock());
-    if(!q||q.volume<MIN_EUR_VOLUME||q.spread>.0015||clock()-hour>swing.LIVE_MAX_AGE)return;
+    if(!q||q.volume<MIN_EUR_VOLUME||q.spread>.0015||Math.abs(q.ask/best.lastClose-1)>.0075||clock()-hour>swing.LIVE_MAX_AGE)return;
     if(swing.open(b,q,clock())){b.position.label=best.asset;b.position.key=best.key;}
   }catch(e){b.error=String(e).slice(0,120)}
 }
