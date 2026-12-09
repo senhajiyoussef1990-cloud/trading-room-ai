@@ -21,11 +21,11 @@ export function catalog(s,raw,now,regionalVerified=true){
  for(const [key,p] of Object.entries(s.registry)){if(p.active)p.lastSeen=now;else if(now-(p.lastSeen||p.firstSeen)>2592000000){delete s.registry[key];delete s.quotes[key]}}
  s.alerts=s.alerts.slice(0,40);s.catalogAt=now;s.regionalVerified=regionalVerified;return s;
 }
-export function batch(s,now){
+export function batch(s,now,limit=60){
  const all=Object.values(s.registry).filter(p=>p.active).sort((a,b)=>a.key.localeCompare(b.key));
  if(!all.length)return [];
  const urgent=all.filter(p=>p.newListing&&now-p.firstSeen<172800000).sort((a,b)=>(s.quotes[a.key]?.at||0)-(s.quotes[b.key]?.at||0)).slice(0,15);
- const regular=all.filter(p=>!urgent.some(x=>x.key===p.key));const count=Math.min(60-urgent.length,regular.length);
+ const regular=all.filter(p=>!urgent.some(x=>x.key===p.key));const count=Math.min(limit-urgent.length,regular.length);
  const next=Array.from({length:count},(_,i)=>regular[(s.cursor+i)%regular.length]);s.cursor=regular.length?(s.cursor+count)%regular.length:0;
  return [...urgent,...next];
 }
@@ -39,7 +39,7 @@ export function update(s,batch,raw,now){
   const spread=(ask-bid)/ask,volume=vol*vwap,day=last/open-1;
   count++;s.quotes[p.key]={at:now,last,spread,volume,day,move,minutes:move===null?null:Math.round(age/60000)};
  }
- if(!count)throw Error("Aucun ticker valide");s.lastScan=now;s.tickerError=null;
+ if(!count)throw Error("Aucun ticker valide");s.lastScan=now;s.tickerError=null;return count;
 }
 const clamp=(x)=>Math.max(0,Math.min(1,x));
 export function summary(s,now){
@@ -59,10 +59,30 @@ export function summary(s,now){
  }
  rows.sort((a,b)=>b.score-a.score||b.volume-a.volume);
  newPairs.sort((a,b)=>b.firstSeen-a.firstSeen);
- return {catalogAt:s.catalogAt,lastScan:s.lastScan,active,covered,top:rows.slice(0,15),newPairs:newPairs.slice(0,30),alerts:s.alerts,error:s.error,catalogError:s.catalogError??null,tickerError:s.tickerError??null,lastAttempt:s.lastAttempt||0,regionalVerified:s.regionalVerified===true};
+ return {catalogAt:s.catalogAt,lastScan:s.lastScan,active,covered,top:rows.slice(0,15),newPairs:newPairs.slice(0,30),alerts:s.alerts,error:s.error,catalogError:s.catalogError??null,tickerError:s.tickerError??null,lastAttempt:s.lastAttempt||0,regionalVerified:s.regionalVerified===true,backup:s.backup?{...s.backup,top:now-s.backup.at<=600000?s.backup.top:[],fresh:now-s.backup.at<=600000&&!s.backup.error}:null};
 }
 async function get(path){const r=await fetch("https://api.kraken.com/0/public/"+path,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error("Kraken HTTP "+r.status);const j=await r.json();if(j.error?.length)throw Error(j.error.join(", "));if(!j.result||typeof j.result!=="object")throw Error("Réponse Kraken invalide");return j.result}
-export async function collect(s,now,getPublic=get,clock=Date.now){
+export function parseBackup(raw,now){
+ if(!Array.isArray(raw))throw Error("Réponse Bitvavo invalide");
+ const rows=[];
+ for(const x of raw){
+  if(typeof x.market!=="string"||!/^[-A-Z0-9._]+-EUR$/.test(x.market))continue;
+  const asset=x.market.slice(0,-4),at=Number(x.timestamp),bid=Number(x.bid),ask=Number(x.ask),last=Number(x.last),open=Number(x.open),volume=Number(x.volumeQuote);
+  if(EXCLUDED.has(asset)||![at,bid,ask,last,open,volume].every(Number.isFinite)||at>now+60000||now-at>300000||bid<=0||ask<bid||last<=0||open<=0||volume<MIN_VOLUME)continue;
+  const spread=(ask-bid)/ask,change24h=last/open-1;
+  if(spread>MAX_SPREAD||!Number.isFinite(change24h))continue;
+  rows.push({asset,market:x.market,at,last,spread,volume,change24h});
+ }
+ if(!rows.length)throw Error("Aucun marché Bitvavo valide");
+ rows.sort((a,b)=>b.change24h-a.change24h||b.volume-a.volume);
+ return {source:"Bitvavo",at:now,covered:rows.length,top:rows.slice(0,15),watchOnly:true,error:null};
+}
+async function backupGet(){
+ const r=await fetch("https://api.bitvavo.com/v2/ticker/24h",{headers:{Accept:"application/json"},signal:AbortSignal.timeout(8000)});
+ if(!r.ok)throw Error("Bitvavo HTTP "+r.status);
+ return r.json();
+}
+export async function collect(s,now,getPublic=get,clock=Date.now,getBackup=null){
  s.lastAttempt=now;
  if(!s.catalogAt||now-s.catalogAt>=900000||s.regionalVerified!==true){
   let errors=[],ok=false;
@@ -80,12 +100,23 @@ export async function collect(s,now,getPublic=get,clock=Date.now){
    }
   }
  }
- const b=batch(s,now);
+ const b=batch(s,now,120);
+ const issues=[];
  if(b.length){
-  try{const raw=await getPublic("Ticker?pair="+b.map(p=>encodeURIComponent(p.pair)).join(","));update(s,b,raw,clock());if(!b.some(p=>s.quotes[p.key]?.at>=now))throw Error("Aucun ticker valide")}
-  catch(e){s.tickerError="Cotations : "+String(e).slice(0,120)}
- }
+  // At most two batches of 60; a failure in one does not discard the other.
+  for(let i=0;i<b.length;i+=60){
+   const part=b.slice(i,i+60);
+   try{const raw=await getPublic("Ticker?pair="+part.map(p=>encodeURIComponent(p.pair)).join(","));const count=update(s,part,raw,clock());if(count<part.length)issues.push("Lot "+(i/60+1)+" incomplet ("+count+"/"+part.length+")")}
+   catch(e){issues.push("Lot "+(i/60+1)+" : "+String(e).slice(0,100))}
+  }
+  s.tickerError=issues.length?"Cotations : "+issues.join(" / "):null;
+ }else s.tickerError="Cotations : catalogue indisponible";
  s.error=[s.catalogError,s.tickerError].filter(Boolean).join(" · ")||null;
+ // Independent display only. Never assign Bitvavo data to Kraken quotes or listings.
+ if(getBackup&&(!s.lastScan||s.tickerError||clock()-s.lastScan>600000)){
+  try{s.backup=parseBackup(await getBackup(),clock())}
+  catch(e){s.backup={...(s.backup||{source:"Bitvavo",at:0,covered:0,top:[],watchOnly:true}),error:String(e).slice(0,120)}}
+ }
  return s;
 }
 export async function scan(env){
@@ -96,7 +127,7 @@ export async function scan(env){
  let s;
  try{
   s=JSON.parse((await env.DB.prepare("SELECT payload FROM radar WHERE id=1").first()).payload);
-  await collect(s,now);
+  await collect(s,now,get,Date.now,backupGet);
  }catch(e){if(s)s.error=String(e).slice(0,150);console.error("radar",String(e))}
  finally{if(s)await env.DB.prepare("UPDATE radar SET payload=?,lease=0 WHERE id=1 AND lease=?").bind(JSON.stringify(s),lease).run();else await env.DB.prepare("UPDATE radar SET lease=0 WHERE id=1 AND lease=?").bind(lease).run()}
 }

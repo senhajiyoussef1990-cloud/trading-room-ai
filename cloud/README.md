@@ -1,3 +1,9 @@
+# V9.2 FREE — Radar résilient
+
+Jusqu'à deux lots Kraken de 60 paires toutes les cinq minutes (120 maximum, 455 paires en quatre scans sans panne). Les erreurs partielles sont visibles et les cotations non récupérées restent anciennes. Si Kraken échoue, le radar tente le ticker public 24h de Bitvavo et conserve un classement séparé de 15 marchés EUR, observation uniquement. Aucune cotation Bitvavo ne remplace un prix Kraken ou ne déclenche un ordre, même virtuel. Aucun abonnement ni clé ajoutés ; quotas et disponibilité réels à vérifier. Les erreurs HTTP 526 nécessitent une correction du certificat par l'opérateur du service distant ; ce changement ne désactive pas TLS.
+
+---
+
 # V9 FREE — portefeuille dynamique
 
 Un huitième portefeuille expérimental indépendant (1 000 EUR virtuels) est ajouté. Les sept précédents sont conservés sans remise à zéro. Il sélectionne jusqu'à trois paires EUR hors BTC/ETH/SOL depuis le classement du radar à chaque heure éligible, en exigeant au moins sept jours de présence observée dans le catalogue (y compris les paires du premier relevé), 168 clôtures horaires consécutives, volume notionnel 24h ≥ 500 000 EUR, spread ≤ 0,15 %, momentum confirmé et volume de la dernière bougie clôturée ≥ 1,5 fois la médiane des 20 précédentes (≤ 12 fois), sans mouvement horaire excessif. Un nouveau relevé du ticker et la proximité de la dernière clôture sont exigés avant une entrée. Les seuils sont expérimentaux, non optimisés et ne constituent pas une probabilité de hausse.
