@@ -23,7 +23,7 @@ function setup(pauseOnCommit=false,failAI=false){
     throw Error("Unexpected write "+sql);
   }}}};
   const AI={async run(model,body){const prompt=body.messages[1].content;calls.push(prompt);if(failAI)throw Error("daily quota exceeded");return {response:prompt.includes("Votes permis OK,VETO")?"OK|test":"BUY|test"}}};
-  return {env:{DB,AI},get:()=>({state:JSON.parse(room.state),lease:room.lease,calls,checkpoint})};
+  return {env:{DB,AI,BOT_ENABLED:"1"},get:()=>({state:JSON.parse(room.state),lease:room.lease,calls,checkpoint})};
 }
 async function cycle(t,options){
   t.mock.method(Date,"now",()=>now);
@@ -48,4 +48,8 @@ test("V7: quota blocks AI, not mathematical strategy",async t=>{
   const r=await cycle(t,[false,true]);
   assert.equal(r.calls.length,1);assert.ok(r.state.aiBudget.blocked);
   assert.equal(r.state.health.aiErrors,1);assert.ok(r.state.swing.position);assert.equal(r.lease,0);
+});
+
+test("Explicitly stopped worker does not schedule any bot or radar task",()=>{
+ for(const cron of ["* * * * *","*/5 * * * *"]){for(const env of [{},{BOT_ENABLED:"0"}])worker.scheduled({cron},env,{waitUntil(){assert.fail("Stopped worker scheduled a task")}})}
 });
