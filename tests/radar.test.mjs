@@ -39,3 +39,25 @@ test("Total outage preserves last successful data and attempt time; stale quote 
  assert.equal(s.lastScan,t);assert.equal(s.catalogAt,t);assert.equal(s.lastAttempt,t+900000);assert.equal(s.regionalVerified,true);assert.match(s.tickerError,/526/);
  assert.throws(()=>update(s,batch(s,t+900000),{},t+900000),/Aucun ticker valide/);assert.equal(s.lastScan,t);
 });
+
+test("455 markets covered in four successful scans, at most two batches of 60",async()=>{
+ const s=fresh(),pairs=Object.fromEntries(Array.from({length:455},(_,i)=>["A"+i+"EUR",p("A"+i)]));
+ catalog(s,pairs,t);let calls=0;
+ for(let i=0;i<4;i++){const now=t+i*300000;await collect(s,now,async path=>{
+   if(path.startsWith("AssetPairs"))return pairs;
+   const keys=path.split("=")[1].split(",");assert.ok(keys.length<=60);calls++;
+   return Object.fromEntries(keys.map(k=>[k,quote(100)]));
+ },()=>now)}
+ assert.equal(summary(s,t+900000).covered,455);assert.equal(calls,8);
+});
+test("Backup Bitvavo is separate from Kraken, expires and cannot create Kraken signals",async()=>{
+ const s=fresh();catalog(s,{BTC:p("XBT")},t);
+ await collect(s,t,async()=>{throw Error("Kraken HTTP 526")},()=>t,async()=>[
+  {market:"LINK-EUR",timestamp:t,bid:"100",ask:"100.1",last:"100.1",open:"99",volumeQuote:"200000"},
+  {market:"OLD-EUR",timestamp:t-600000,bid:"100",ask:"100.1",last:"100.1",open:"99",volumeQuote:"200000"}
+ ]);
+ const r=summary(s,t);
+ assert.equal(r.covered,0);assert.equal(r.top.length,0);assert.equal(r.backup.covered,1);
+ assert.equal(r.backup.top[0].asset,"LINK");assert.equal(r.backup.watchOnly,true);
+ assert.equal(summary(s,t+660000).backup.top.length,0);
+});
